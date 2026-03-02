@@ -1,29 +1,69 @@
 <!DOCTYPE html>
 <html>
-<body>
-<button id="connect">Connect Wallet</button>
-<script src="https://cdn.jsdelivr.net/npm/ethers@6.6.2/dist/ethers.min.js"></script>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SocialFi Wallet Test</title>
+
+<!-- ✅ USE ETHERS V5 -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
+
+<!-- ✅ WalletConnect v1 -->
 <script src="https://cdn.jsdelivr.net/npm/@walletconnect/web3-provider@1.8.0/dist/umd/index.min.js"></script>
+
+<style>
+body{font-family:Arial;padding:40px;background:#f5f5f5;text-align:center;}
+button{padding:12px 20px;font-size:16px;background:#2b6cb0;color:white;border:none;border-radius:6px;cursor:pointer;}
+button:hover{background:#1e4e8c;}
+#status{margin-top:20px;font-size:18px;}
+</style>
+</head>
+<body>
+
+<h2>SocialFi Wallet Connect Test</h2>
+
+<button onclick="connectWallet()">Connect Wallet</button>
+
+<div id="status">Not connected</div>
+
 <script>
-let provider, signer;
-document.getElementById("connect").onclick = async () => {
+let provider;
+let signer;
+
+async function connectWallet() {
   try {
-    if(window.ethereum){
+
+    // DESKTOP (MetaMask)
+    if (window.ethereum) {
       provider = new ethers.providers.Web3Provider(window.ethereum);
       await provider.send("eth_requestAccounts", []);
-    } else {
-      const wc = new WalletConnectProvider.default({rpc:{8453:"https://mainnet.base.org"}, chainId:8453});
-      await wc.enable();
-      provider = new ethers.providers.Web3Provider(wc);
+    } 
+    // MOBILE (WalletConnect)
+    else {
+      const walletConnectProvider = new WalletConnectProvider.default({
+        rpc: {
+          8453: "https://mainnet.base.org"
+        },
+        chainId: 8453
+      });
+
+      await walletConnectProvider.enable();
+      provider = new ethers.providers.Web3Provider(walletConnectProvider);
     }
+
     signer = provider.getSigner();
-    const addr = await signer.getAddress();
-    alert("Connected: "+addr);
-  } catch(e){
-    alert("Wallet connect failed: "+e);
-    console.error(e);
+    const address = await signer.getAddress();
+
+    document.getElementById("status").innerText =
+      "Connected: " + address;
+
+  } catch (error) {
+    console.error(error);
+    document.getElementById("status").innerText =
+      "Connection failed. Make sure you are on Base network.";
   }
 }
 </script>
+
 </body>
 </html>
