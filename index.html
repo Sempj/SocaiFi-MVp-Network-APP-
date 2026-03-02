@@ -78,33 +78,32 @@ const topSupporters = document.getElementById("topSupporters");
 const topBoosters = document.getElementById("topBoosters");
 const badgesContainer = document.getElementById("badgesContainer");
 
-// ===== Wallet Connect for Web + Mobile =====
+// ===== Wallet Connect Updated =====
 async function connectWallet() {
   try {
     if (window.ethereum) {
       await window.ethereum.request({ method: "eth_requestAccounts" });
-      provider = new ethers.BrowserProvider(window.ethereum);
+      provider = new ethers.providers.Web3Provider(window.ethereum);
     } else {
       const wcProvider = new WalletConnectProvider.default({
         rpc: { 8453: "https://mainnet.base.org" },
         chainId: 8453
       });
       await wcProvider.enable();
-      provider = new ethers.BrowserProvider(wcProvider);
+      provider = new ethers.providers.Web3Provider(wcProvider);
     }
 
-    signer = await provider.getSigner();
+    signer = provider.getSigner();
     wallet = await signer.getAddress();
-    
+
     document.getElementById("connectWalletBtn").textContent =
-      wallet.slice(0, 6) + "..." + wallet.slice(-4);
+      wallet.slice(0,6) + "..." + wallet.slice(-4);
 
     await loadData();
-    console.log("Wallet connected:", wallet);
     alert("Wallet connected: " + wallet);
   } catch (err) {
-    console.error("Wallet connection failed:", err);
-    alert("Wallet connection failed. Use MetaMask or WalletConnect-compatible wallet.");
+    console.error(err);
+    alert("Failed to connect wallet. Make sure you are on Base network and MetaMask or WalletConnect is installed.");
   }
 }
 
@@ -194,6 +193,9 @@ async function loadData() {
   renderPosts();
   updateLeaderboards();
   updateBadges();
+
+  const deployer = boosts.find(b => b.wallet === DEPLOYER_WALLET);
+  deployerBalanceEl.textContent = deployer?.amount || 0;
 }
 
 // ===== Event Listeners =====
