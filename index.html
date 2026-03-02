@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fundraiser SocialFi MVP</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.6.2/dist/ethers.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/web3-provider@1.8.0/dist/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.36.0/dist/supabase.min.js"></script>
+<style>
+body { font-family: Arial; background:#f0f2f5; padding:20px; }
+button { padding:8px 12px; margin:5px; border:none; background:#2b6cb0; color:white; border-radius:5px; cursor:pointer; }
+input { padding:5px; border-radius:4px; border:1px solid #ccc; }
+.card { border:1px solid #ddd; padding:10px; margin-bottom:10px; border-radius:8px; background:#fff; }
+.badge { padding:5px 8px; border:1px solid #ccc; display:inline-block; margin-right:5px; border-radius:4px; background:#e2e8f0; }
+</style>
+</head>
+<body>
+
+<h1>Fundraiser SocialFi MVP - Live</h1>
+<button id="connectWalletBtn">Connect Wallet</button>
+
+<section>
+<h2>Deployer Wallet Total Collected: <span id="deployerBalance">0</span> FND</h2>
+</section>
+
+<section>
+<h2>Off-Chain Swap ETH → FUND</h2>
+<input type="number" id="swapEth" placeholder="Amount in ETH">
+<button id="swapBtn">Swap</button>
+<p>Rate: 1 ETH = 1000 FUND</p>
+</section>
+
+<section>
+<h2>Feed / Top Creators</h2>
+<div id="postsContainer"></div>
+</section>
+
+<section>
+<h2>Leaderboards</h2>
+<h3>Top Creators</h3><ol id="topCreators"></ol>
+<h3>Top Supporters</h3><ol id="topSupporters"></ol>
+<h3>Top Boosters</h3><ol id="topBoosters"></ol>
+</section>
+
+<section>
+<h2>Your NFT Badges</h2>
+<div id="badgesContainer"></div>
+</section>
+
+<section>
+<h2>Boost / Treasury (to deployer)</h2>
+<input type="number" id="boostAmount" placeholder="Amount FND">
+<button id="boostBtn">Send Boost</button>
+</section>
+
+<script>
+// ===== CONFIG =====
+const FUNDRAISER_TOKEN = "0x06396aa215ef3fa2945c535be9c2ddc4e80a9b07"; // token contract
+const DEPLOYER_WALLET = "0x8f1be8d1331f6968680bc141339bb246f68ad899"; // your wallet
+const COMMISSION_RATE = 5;
+const SWAP_RATE = 1000;
+
+// ===== Supabase Setup =====
+const SUPABASE_URL = "https://zdotwbniqgxsrlfrhbws.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_TTCi7CKaehqWdoVbyvQG5A_sJc_nEBK";
+const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ===== State =====
+let wallet, provider, signer;
+let posts = [], users = [], boosts = [];
+
+// ===== DOM =====
+const deployerBalanceEl = document.getElementById("deployerBalance");
+const postsContainer = document.getElementById("postsContainer");
+const topCreators = document.getElementById("topCreators");
+const topSupporters = document.getElementById("topSupporters");
+const topBoosters = document.getElementById("topBoosters");
+const badgesContainer = document.getElementById("badgesContainer");
+
+// ===== Wallet Connect =====
+async function connectWallet(){
+  if(window.ethereum){
+    await window.ethereum.request({ method:"eth_requestAccounts" });
+    provider = new ethers.BrowserProvider(window.ethereum);
+  } else {
+    const wcProvider = new WalletConnectProvider.default({ rpc:{8453:"https://mainnet.base.org"}, chainId:8453 });
+    await wcProvider.enable();
+    provider = new ethers.BrowserProvider(wcProvider);
+  }
+  signer = await provider.getSigner();
+  wallet = await signer.getAddress();
+  document.getElementById("connectWalletBtn").textContent = wallet.slice(0,6)+"..."+wallet.slice(-4);
+  loadData();
+}
+
+// ===== Supabase Helpers =====
+async function fetchData(){
+  posts = (await supabase.from("posts").select("*")).data || [];
+  users = (await supabase.from("users").select("*")).data || [];
+  boosts = (await supabase.from("boosts").select("*")).data || [];
+}
+
+async function tip(target, amount){
+  const creatorAmount = amount*(100-COMMISSION_RATE)/100;
+  const commission = amount-creatorAmount;
+
+  await supabase.from("posts").upsert({wallet:target,totalReceived:creatorAmount,content:"Post content"},{onConflict:"wallet"});
+  await supabase.from("users").upsert({wallet:wallet,totalTipped:amount},{onConflict:"wallet"});
+  await supabase.from("boosts").upsert({wallet:DEPLOYER_WALLET,amount:commission},{onConflict:"wallet"});
+  
+  await loadData();
+  alert(`Tip sent! ${creatorAmount} FND to creator, ${commission} FND to deployer`);
+}
+
+async function subscribe(target, amount){ tip(target, amount); }
+
+async function sendBoost(){
+  const amt=parseFloat(document.getElementById("boostAmount").value);
+  if(!amt||amt<=0) return alert("Enter valid amount");
+  await supabase.from("boosts").upsert({wallet:DEPLOYER_WALLET,amount:amt},{onConflict:"wallet"});
+  document.getElementById("boostAmount").value="";
+  await loadData();
+  alert(`Boost of ${amt} FND sent to deployer!`);
+}
+
+async function swapFUND(){
+  const ethAmt=parseFloat(document.getElementById("swapEth").value);
+  if(!ethAmt||ethAmt<=0) return alert("Enter valid amount");
+  const fundAmt = ethAmt*SWAP_RATE;
+  await supabase.from("boosts").upsert({wallet:wallet,amount:fundAmt},{onConflict:"wallet"});
+  document.getElementById("swapEth").value="";
+  await loadData();
+  alert(`You received ${fundAmt} FUND!`);
+}
+
+// ===== Rendering =====
+function renderPosts(){
+  postsContainer.innerHTML="";
+  posts.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`<h3>${p.wallet}</h3><p>${p.content||"Post content"}</p>
+      <button onclick="tip('${p.wallet}',10)">Tip 10 FND</button>
+      <button onclick="subscribe('${p.wallet}',100)">Subscribe 100 FND</button>
+      <p>Total Received: ${p.totalReceived||0}</p>`;
+    postsContainer.appendChild(div);
+  });
+}
+
+function updateLeaderboards(){
+  topCreators.innerHTML="";
+  posts.sort((a,b)=>b.totalReceived-a.totalReceived).slice(0,10).forEach(c=>topCreators.innerHTML+=`<li>${c.wallet} - ${c.totalReceived} FND</li>`);
+  topSupporters.innerHTML="";
+  users.sort((a,b)=>(b.totalTipped||0)-(a.totalTipped||0)).slice(0,10).forEach(u=>topSupporters.innerHTML+=`<li>${u.wallet} - ${u.totalTipped||0} FND</li>`);
+  topBoosters.innerHTML="";
+  boosts.sort((a,b)=>b.amount-a.amount).slice(0,10).forEach(b=>topBoosters.innerHTML+=`<li>${b.wallet} - ${b.amount} FND</li>`);
+}
+
+function updateBadges(){
+  badgesContainer.innerHTML="";
+  let userTipped = users.find(u=>u.wallet===wallet)?.totalTipped||0;
+  let userPosts = posts.find(p=>p.wallet===wallet)?.totalReceived||0;
+  let badges=[];
+  if(userTipped>=50) badges.push("Top Supporter");
+  if(userPosts>=50) badges.push("Top Creator");
+  badges.forEach(b=>{const div=document.createElement("div"); div.className="badge"; div.textContent=b; badgesContainer.appendChild(div);});
+}
+
+async function loadData(){ await fetchData(); renderPosts(); updateLeaderboards(); updateBadges(); }
+
+document.getElementById("connectWalletBtn").onclick = connectWallet;
+document.getElementById("boostBtn").onclick = sendBoost;
+document.getElementById("swapBtn").onclick = swapFUND;
+
+loadData();
+</script>
+</body>
+</html>
