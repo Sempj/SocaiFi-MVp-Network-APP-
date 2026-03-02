@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+<button id="connect">Connect Wallet</button>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.6.2/dist/ethers.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/web3-provider@1.8.0/dist/umd/index.min.js"></script>
+<script>
+let provider, signer;
+document.getElementById("connect").onclick = async () => {
+  try {
+    if(window.ethereum){
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+    } else {
+      const wc = new WalletConnectProvider.default({rpc:{8453:"https://mainnet.base.org"}, chainId:8453});
+      await wc.enable();
+      provider = new ethers.providers.Web3Provider(wc);
+    }
+    signer = provider.getSigner();
+    const addr = await signer.getAddress();
+    alert("Connected: "+addr);
+  } catch(e){
+    alert("Wallet connect failed: "+e);
+    console.error(e);
+  }
+}
+</script>
+</body>
+</html>
