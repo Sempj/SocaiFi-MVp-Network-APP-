@@ -2,67 +2,43 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SocialFi Wallet Test</title>
+<title>Wallet Test</title>
 
-<!-- ✅ USE ETHERS V5 -->
 <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
 
-<!-- ✅ WalletConnect v1 -->
-<script src="https://cdn.jsdelivr.net/npm/@walletconnect/web3-provider@1.8.0/dist/umd/index.min.js"></script>
-
-<style>
-body{font-family:Arial;padding:40px;background:#f5f5f5;text-align:center;}
-button{padding:12px 20px;font-size:16px;background:#2b6cb0;color:white;border:none;border-radius:6px;cursor:pointer;}
-button:hover{background:#1e4e8c;}
-#status{margin-top:20px;font-size:18px;}
-</style>
 </head>
-<body>
+<body style="font-family:Arial;padding:40px;">
 
-<h2>SocialFi Wallet Connect Test</h2>
+<h2>MetaMask Test</h2>
 
-<button onclick="connectWallet()">Connect Wallet</button>
+<button id="btn">Connect</button>
 
-<div id="status">Not connected</div>
+<p id="result">Not connected</p>
 
 <script>
-let provider;
-let signer;
+document.getElementById("btn").addEventListener("click", async function() {
 
-async function connectWallet() {
+  if (!window.ethereum) {
+    document.getElementById("result").innerText = "MetaMask not detected";
+    return;
+  }
+
   try {
-
-    // DESKTOP (MetaMask)
-    if (window.ethereum) {
-      provider = new ethers.providers.Web3Provider(window.ethereum);
-      await provider.send("eth_requestAccounts", []);
-    } 
-    // MOBILE (WalletConnect)
-    else {
-      const walletConnectProvider = new WalletConnectProvider.default({
-        rpc: {
-          8453: "https://mainnet.base.org"
-        },
-        chainId: 8453
-      });
-
-      await walletConnectProvider.enable();
-      provider = new ethers.providers.Web3Provider(walletConnectProvider);
-    }
-
-    signer = provider.getSigner();
+    const provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = provider.getSigner();
     const address = await signer.getAddress();
 
-    document.getElementById("status").innerText =
+    document.getElementById("result").innerText =
       "Connected: " + address;
 
-  } catch (error) {
-    console.error(error);
-    document.getElementById("status").innerText =
-      "Connection failed. Make sure you are on Base network.";
+  } catch (err) {
+    document.getElementById("result").innerText =
+      "Connection failed";
+    console.log(err);
   }
-}
+
+});
 </script>
 
 </body>
